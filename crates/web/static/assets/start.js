@@ -6,6 +6,9 @@ window.addEventListener("pageshow", (event) => {
 
 try {
   await init();
+  if ("serviceWorker" in navigator && /^\/tutor(?:\/|$)/.test(location.pathname)) {
+    navigator.serviceWorker.register("/sw.js", { scope: "/tutor/" }).catch(() => {});
+  }
 } catch {
   const message = document.createElement("p");
   message.className = "centered";

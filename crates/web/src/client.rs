@@ -1,4 +1,5 @@
 mod recording;
+mod tutor;
 mod vet;
 
 use gloo_net::http::{Method, Request, RequestBuilder, Response};
@@ -104,6 +105,9 @@ enum Page {
     Home,
     Vet,
     Consultation(String),
+    Tutor,
+    Shared(String),
+    Invite(String),
     Privacy,
 }
 
@@ -113,9 +117,19 @@ impl Page {
         let path = location.pathname().unwrap_or_default();
         match path.trim_end_matches('/') {
             "/vet" => Self::Vet,
+            "/tutor" => Self::Tutor,
+            "/convite" => Self::Invite(
+                location
+                    .hash()
+                    .unwrap_or_default()
+                    .trim_start_matches('#')
+                    .to_owned(),
+            ),
             "/privacidade" => Self::Privacy,
             path => {
-                if let Some(id) = path.strip_prefix("/vet/") {
+                if let Some(id) = path.strip_prefix("/tutor/atendimentos/") {
+                    Self::Shared(id.to_owned())
+                } else if let Some(id) = path.strip_prefix("/vet/") {
                     Self::Consultation(id.to_owned())
                 } else {
                     Self::Home
@@ -245,7 +259,7 @@ fn Workspace(profile: Account, page: Page, demo: RwSignal<bool>) -> impl IntoVie
     let is_vet = profile.role == "vet";
     let profile_name = profile.name.clone();
     let clinic = profile.clinic.as_ref().map(|clinic| clinic.name.clone());
-    let home = "/vet";
+    let home = if is_vet { "/vet" } else { "/tutor/" };
     let title = if is_vet {
         "Atendimentos"
     } else {
@@ -261,6 +275,9 @@ fn Workspace(profile: Account, page: Page, demo: RwSignal<bool>) -> impl IntoVie
     let content = match (is_vet, page) {
         (true, Page::Vet | Page::Home) => view! { <vet::Dashboard profile=profile/> }.into_any(),
         (true, Page::Consultation(id)) => view! { <vet::ConsultationPage id demo/> }.into_any(),
+        (false, Page::Tutor | Page::Home) => view! { <tutor::History/> }.into_any(),
+        (false, Page::Shared(id)) => view! { <tutor::Detail id/> }.into_any(),
+        (false, Page::Invite(token)) => view! { <tutor::AcceptInvite token/> }.into_any(),
         _ => view! {
             <section class="card empty">
                 <h1>"Sua conta não tem acesso a esta página."</h1>
