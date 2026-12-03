@@ -289,12 +289,12 @@ fn Workspace(profile: Account, page: Page, demo: RwSignal<bool>) -> impl IntoVie
 
     view! {
         <div class="workspace">
+            <a class="skip-content" href="#conteudo">"Ir para o conteúdo"</a>
             <aside class="sidebar">
                 <Brand/>
-                <div class="sidebar-nav">
-                    <p class="section-label">{role}</p>
+                <nav class="sidebar-nav" aria-label="Navegação principal">
                     <a class="nav-item" href=home><span class="nav-icon" aria-hidden="true"></span>{title}</a>
-                </div>
+                </nav>
                 <div class="sidebar-footer">
                     <strong>{profile_name}</strong>
                     <span>{clinic.unwrap_or_else(|| "Conta pessoal".into())}</span>
@@ -313,7 +313,7 @@ fn Workspace(profile: Account, page: Page, demo: RwSignal<bool>) -> impl IntoVie
                     <a href=home>{role}</a>
                     <a href="/privacidade">"Privacidade"</a>
                 </header>
-                <main class="main">
+                <main class="main" id="conteudo" tabindex="-1">
                     <Alert message=error/>
                     {content}
                 </main>
