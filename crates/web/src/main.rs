@@ -158,9 +158,18 @@ fn app(state: AppState) -> Router {
         .route_service("/", shell.clone())
         .route_service("/vet", shell.clone())
         .route_service("/vet/{id}", shell.clone())
+        .route_service("/tutor", shell.clone())
+        .route_service("/tutor/", shell.clone())
+        .route_service("/tutor/atendimentos/{id}", shell.clone())
+        .route_service("/convite", shell.clone())
         .route_service("/privacidade", shell)
         .nest_service("/assets", ServeDir::new(static_dir.join("assets")))
-        .nest_service("/pkg", ServeDir::new(assets_dir));
+        .nest_service("/pkg", ServeDir::new(assets_dir))
+        .route_service(
+            "/tutor.webmanifest",
+            ServeFile::new(static_dir.join("tutor.webmanifest")),
+        )
+        .route_service("/sw.js", ServeFile::new(static_dir.join("sw.js")));
     let router = if state.demo {
         router
             .route_service(
