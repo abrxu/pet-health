@@ -1,0 +1,21 @@
+[package]
+name = "pethealth-web"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+pethealth-common.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+anyhow.workspace = true
+argon2 = "0.5"
+axum = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+dotenvy.workspace = true
+sha2 = "0.10"
+sqlx.workspace = true
+tokio.workspace = true
+tower-http = { version = "0.6", features = ["fs", "set-header"] }
+uuid.workspace = true
