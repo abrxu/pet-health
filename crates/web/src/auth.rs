@@ -31,6 +31,13 @@ impl Session {
         }
         self.active_clinic_id.ok_or_else(ApiError::forbidden)
     }
+
+    pub fn tutor(&self) -> ApiResult<Uuid> {
+        if self.role != "tutor" {
+            return Err(ApiError::forbidden());
+        }
+        Ok(self.user_id)
+    }
 }
 
 pub fn token() -> String {

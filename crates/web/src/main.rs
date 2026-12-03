@@ -1,5 +1,6 @@
 mod auth;
 mod consultations;
+mod sharing;
 
 use std::{env, net::SocketAddr};
 
@@ -114,7 +115,10 @@ fn app(state: AppState) -> Router {
             "/consultations",
             get(consultations::list).post(consultations::create),
         )
-        .route("/consultations/{id}", get(consultations::detail))
+        .route(
+            "/consultations/{id}",
+            get(consultations::detail).patch(consultations::review),
+        )
         .route(
             "/consultations/{id}/upload-url",
             post(consultations::renew_upload),
@@ -127,6 +131,12 @@ fn app(state: AppState) -> Router {
             "/consultations/{id}/transcribe",
             post(consultations::transcribe),
         )
+        .route("/consultations/{id}/shares", post(sharing::share))
+        .route("/recipients", get(sharing::recipients))
+        .route("/recipients/{id}/pets", get(sharing::pets))
+        .route("/tutor/consultations", get(sharing::history))
+        .route("/tutor/consultations/{id}", get(sharing::shared_detail))
+        .route("/tutor/invitations", post(sharing::redeem))
         .fallback(|| async { ApiError::missing() })
         .route_layer(middleware::from_fn_with_state(state.clone(), same_origin))
         .layer(SetResponseHeaderLayer::overriding(

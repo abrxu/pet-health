@@ -111,11 +111,62 @@ pub struct ConsultationSummary {
     pub pet_name: Option<String>,
 }
 
+#[derive(Serialize, Deserialize)]
+pub struct Review {
+    pub pet_name: String,
+    pub reviewed_text: String,
+    pub revision: i32,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Recipient {
     pub id: String,
     pub name: String,
     pub email: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Pet {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct ShareRequest {
+    pub tutor_id: String,
+    pub pet_id: Option<String>,
+    pub pet_name: String,
+    pub revision: i32,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Shared {
+    pub invite_url: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HistoryItem {
+    pub id: String,
+    pub pet_id: String,
+    pub pet_name: String,
+    pub clinic: String,
+    pub shared_at: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SharedConsultation {
+    pub summary: HistoryItem,
+    pub reviewed_text: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Invite {
+    pub token: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Redeemed {
+    pub share_id: String,
 }
 
 #[derive(Serialize, Deserialize)]
