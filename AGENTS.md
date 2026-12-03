@@ -4,6 +4,10 @@
 
 Nunca escreva comentários no código, inclusive comentários de linha, de bloco e docstrings explicativas. Use nomes claros. A regra vale para qualquer linguagem e agente. Comentários de revisão no GitHub fazem parte do fluxo abaixo.
 
+## Desenvolvimento assistido por IA
+
+Ao implementar uma mudança a partir de issue, requisitos ou critérios de aceite, leia e siga [ai-development](.agents/skills/ai-development/SKILL.md). O [guia no GitHub](.github/CONTRIBUTING.md) explica o fluxo de desenvolvimento, o comando de quality gate e a revisão do PR.
+
 ## Quality gate e pull requests
 
 - Ao preparar, abrir, atualizar ou marcar qualquer PR como pronto, leia e siga [quality-gate](.agents/skills/quality-gate/SKILL.md). Use o [template de PR](.github/pull_request_template.md) em todos os PRs, inclusive via CLI ou API. Registre o blast radius, as verificações e seus resultados para a revisão atual.
