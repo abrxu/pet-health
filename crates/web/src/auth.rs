@@ -24,6 +24,15 @@ pub struct Session {
     name: String,
 }
 
+impl Session {
+    pub fn clinic(&self) -> ApiResult<Uuid> {
+        if self.role != "vet" {
+            return Err(ApiError::forbidden());
+        }
+        self.active_clinic_id.ok_or_else(ApiError::forbidden)
+    }
+}
+
 pub fn token() -> String {
     format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple())
 }
