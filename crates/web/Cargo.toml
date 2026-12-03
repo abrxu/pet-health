@@ -3,6 +3,9 @@ name = "pethealth-web"
 version = "0.1.0"
 edition.workspace = true
 
+[lib]
+crate-type = ["cdylib", "rlib"]
+
 [dependencies]
 pethealth-common.workspace = true
 serde.workspace = true
@@ -19,3 +22,17 @@ sqlx.workspace = true
 tokio.workspace = true
 tower-http = { version = "0.6", features = ["fs", "set-header"] }
 uuid.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+leptos = { version = "0.8", features = ["csr"] }
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json"] }
+gloo-timers = { version = "0.3", features = ["futures"] }
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+  "Blob", "BlobEvent", "BlobPropertyBag", "File", "FileList", "HtmlInputElement",
+  "History", "Location", "MediaDevices", "MediaRecorder", "MediaRecorderOptions", "MediaStream",
+  "MediaStreamConstraints", "MediaStreamTrack", "Navigator", "RecordingState",
+  "ServiceWorkerContainer", "Window"
+] }

@@ -2,7 +2,7 @@ mod auth;
 mod consultations;
 mod sharing;
 
-use std::{env, net::SocketAddr};
+use std::{env, net::SocketAddr, path::PathBuf};
 
 use anyhow::Context;
 use axum::{
@@ -15,7 +15,10 @@ use axum::{
 };
 use pethealth_common::{ApiMessage, Config, UPLOAD_LIMIT};
 use sqlx::{PgPool, postgres::PgPoolOptions};
-use tower_http::{services::ServeFile, set_header::SetResponseHeaderLayer};
+use tower_http::{
+    services::{ServeDir, ServeFile},
+    set_header::SetResponseHeaderLayer,
+};
 
 #[derive(Clone)]
 struct AppState {
@@ -145,7 +148,19 @@ fn app(state: AppState) -> Router {
         ))
         .with_state(state.clone());
 
-    let router = Router::new().nest("/api", api.clone()).merge(api);
+    let static_dir =
+        PathBuf::from(env::var("APP_STATIC_DIR").unwrap_or_else(|_| "crates/web/static".into()));
+    let assets_dir = env::var("APP_WASM_DIR").unwrap_or_else(|_| "target/web".into());
+    let shell = ServeFile::new(static_dir.join("index.html"));
+    let router = Router::new()
+        .nest("/api", api.clone())
+        .merge(api)
+        .route_service("/", shell.clone())
+        .route_service("/vet", shell.clone())
+        .route_service("/vet/{id}", shell.clone())
+        .route_service("/privacidade", shell)
+        .nest_service("/assets", ServeDir::new(static_dir.join("assets")))
+        .nest_service("/pkg", ServeDir::new(assets_dir));
     let router = if state.demo {
         router
             .route_service(
