@@ -14,7 +14,7 @@ use axum::{
 };
 use pethealth_common::{ApiMessage, Config, UPLOAD_LIMIT};
 use sqlx::{PgPool, postgres::PgPoolOptions};
-use tower_http::set_header::SetResponseHeaderLayer;
+use tower_http::{services::ServeFile, set_header::SetResponseHeaderLayer};
 
 #[derive(Clone)]
 struct AppState {
@@ -136,6 +136,19 @@ fn app(state: AppState) -> Router {
         .with_state(state.clone());
 
     let router = Router::new().nest("/api", api.clone()).merge(api);
+    let router = if state.demo {
+        router
+            .route_service(
+                "/demo/nome-claro.mp3",
+                ServeFile::new("fixtures/nome-claro.mp3"),
+            )
+            .route_service(
+                "/demo/nome-ambiguo.mp3",
+                ServeFile::new("fixtures/nome-ambiguo.mp3"),
+            )
+    } else {
+        router
+    };
 
     router
         .layer(SetResponseHeaderLayer::if_not_present(header::CACHE_CONTROL, HeaderValue::from_static("no-cache")))

@@ -14,3 +14,7 @@ cargo run --locked -p pethealth-web
 Use `vet@demo.test`, `vet2@demo.test`, `tutor@demo.test` ou `tutor2@demo.test` com a senha `pethealth-demo`. As rotas da API aceitam o prefixo `/api` e alterações exigem o cabeçalho `X-Pethealth-Request: 1`.
 
 Registre a autorização em `POST /consultations` antes de enviar o áudio à URL temporária. `POST /consultations/{id}/transcribe` exige upload concluído.
+
+## Worker
+
+Rode `cargo run --locked -p pethealth-worker` em outro terminal. Use os dois MP3s de `fixtures/` no modo demo. A configuração `TRANSCRIPTION_BACKEND=openai` exige `OPENAI_API_KEY`; o `ffmpeg` processa gravações acima de 25 MB.
