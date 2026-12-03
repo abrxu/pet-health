@@ -1,17 +1,18 @@
 mod auth;
+mod consultations;
 
 use std::{env, net::SocketAddr};
 
 use anyhow::Context;
 use axum::{
     Json, Router,
-    extract::{Request, State},
+    extract::{DefaultBodyLimit, Request, State},
     http::{HeaderValue, Method, StatusCode, header},
     middleware::{self, Next},
     response::{IntoResponse, Response},
-    routing::{get, put},
+    routing::{get, post, put},
 };
-use pethealth_common::{ApiMessage, Config};
+use pethealth_common::{ApiMessage, Config, UPLOAD_LIMIT};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use tower_http::set_header::SetResponseHeaderLayer;
 
@@ -46,6 +47,9 @@ impl ApiError {
     }
     fn missing() -> Self {
         Self(StatusCode::NOT_FOUND, "Registro não encontrado.")
+    }
+    fn conflict(message: &'static str) -> Self {
+        Self(StatusCode::CONFLICT, message)
     }
     fn internal() -> Self {
         Self(
@@ -106,6 +110,23 @@ fn app(state: AppState) -> Router {
             get(auth::account).post(auth::login).delete(auth::logout),
         )
         .route("/session/clinic", put(auth::select_clinic))
+        .route(
+            "/consultations",
+            get(consultations::list).post(consultations::create),
+        )
+        .route("/consultations/{id}", get(consultations::detail))
+        .route(
+            "/consultations/{id}/upload-url",
+            post(consultations::renew_upload),
+        )
+        .route(
+            "/consultations/{id}/audio/{token}",
+            put(consultations::upload).layer(DefaultBodyLimit::max(UPLOAD_LIMIT)),
+        )
+        .route(
+            "/consultations/{id}/transcribe",
+            post(consultations::transcribe),
+        )
         .fallback(|| async { ApiError::missing() })
         .route_layer(middleware::from_fn_with_state(state.clone(), same_origin))
         .layer(SetResponseHeaderLayer::overriding(
