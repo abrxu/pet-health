@@ -20,3 +20,7 @@ Registre a autorização em `POST /consultations` antes de enviar o áudio à UR
 Rode `cargo run --locked -p pethealth-worker` em outro terminal. Use os dois MP3s de `fixtures/` no modo demo. A configuração `TRANSCRIPTION_BACKEND=openai` exige `OPENAI_API_KEY`; o `ffmpeg` processa gravações acima de 25 MB.
 
 O veterinário revisa o texto antes de compartilhar. O tutor consulta exclusivamente as versões que recebeu por concessão explícita.
+
+## Área veterinária
+
+Instale `rustup target add wasm32-unknown-unknown` e `cargo install wasm-bindgen-cli --version 0.2.130 --locked`, rode `./scripts/build-web.sh` e abra [localhost](http://localhost:3000). Use apenas áudio fictício.
