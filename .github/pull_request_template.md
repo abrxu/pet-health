@@ -4,7 +4,7 @@ Descreva o problema, a mudança de comportamento e o critério de aceite. Vincul
 
 ## Blast radius
 
-- **Nível e motivo** — Baixo, médio, alto ou indeterminado.
+- **Nível e motivo** — Baixo, médio, alto ou indeterminado. Use `Nível — justificativa`.
 - **Superfícies e consumidores** — Componentes, contratos, dados, ambientes e grupos afetados, inclusive dependências indiretas relevantes.
 - **Modo de falha e detecção** — O que pode falhar, até onde se propaga e qual sinal torna a falha visível.
 - **Rollout, mitigação e recuperação** — Como limitar e interromper a exposição, reverter ou recuperar. Justifique quando não se aplicar.

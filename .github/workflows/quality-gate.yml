@@ -1,0 +1,71 @@
+name: Quality Gate
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+concurrency:
+  group: quality-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-description:
+    name: Validate PR description
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate template and blast radius
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          pull_request = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
+          body = (pull_request.get("body") or "").replace("\r\n", "\n")
+          body = re.sub(r"<!--.*?-->|^[ \t]*```[^\n]*\n.*?^[ \t]*```[ \t]*$", "", body, flags=re.S | re.M)
+          sections = dict(re.findall(r"^##[ \t]+([^\n]+)\n(.*?)(?=^##[ \t]+|\Z)", body, re.S | re.M))
+          errors = []
+          objective = sections.get("Objetivo", "").strip()
+          if not objective or objective.startswith("Descreva o problema, a mudança"):
+              errors.append("Descreva o objetivo da mudança.")
+          required_sections = {
+              "Blast radius": {
+                  "Nível e motivo": "Baixo, médio, alto ou indeterminado.",
+                  "Superfícies e consumidores": "Componentes, contratos, dados, ambientes e grupos afetados",
+                  "Modo de falha e detecção": "O que pode falhar, até onde se propaga",
+                  "Rollout, mitigação e recuperação": "Como limitar e interromper a exposição",
+              },
+              "Verificações": {
+                  "Revisão validada": "SHA do commit ou referência explícita",
+                  "Checks e testes": "Informe comando ou link",
+                  "Validação de risco": "Registre evidência para os cenários críticos",
+              },
+              "Revisão": {
+                  "Bloqueios abertos": "Liste com links para comentários",
+                  "Sugestões e acompanhamento": "Vincule comentários ou follow-ups relevantes",
+              },
+          }
+          fields = {}
+          for heading, required_fields in required_sections.items():
+              fields[heading] = dict(re.findall(
+                  r"^- \*\*([^\n]+?)\*\*[ \t]+—[ \t]*(.*?)(?=^- \*\*|\Z)",
+                  sections.get(heading, ""), re.S | re.M,
+              ))
+              for label, placeholder in required_fields.items():
+                  value = fields[heading].get(label, "").strip()
+                  if not value or value.startswith(placeholder):
+                      errors.append(f"Preencha {heading} / {label}.")
+          level = fields["Blast radius"].get("Nível e motivo", "").strip()
+          if level and not re.fullmatch(r"(baixo|médio|alto|indeterminado)[ \t]+[—–-][ \t]+\S.*", level, re.I | re.S):
+              errors.append("Use um nível válido seguido de travessão e justificativa.")
+          if errors:
+              for error in errors:
+                  print(f"::error::{error}")
+              sys.exit(1)
+          print("Descrição do PR e campos de blast radius preenchidos.")
+          PY
