@@ -1,0 +1,14 @@
+# pethealth.ai
+
+Scribe veterinário em português para consultas simuladas.
+
+## Base local
+
+```sh
+cp .env.example .env
+docker compose up -d --wait postgres
+cargo run --locked -p pethealth-web -- seed-demo
+cargo run --locked -p pethealth-web
+```
+
+Use `vet@demo.test`, `vet2@demo.test`, `tutor@demo.test` ou `tutor2@demo.test` com a senha `pethealth-demo`. As rotas da API aceitam o prefixo `/api` e alterações exigem o cabeçalho `X-Pethealth-Request: 1`.
