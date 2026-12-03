@@ -1,0 +1,22 @@
+name: Desenvolvimento assistido por IA
+description: Especifique uma mudança para implementar e validar com o Codex.
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Contexto e objetivo
+      description: Descreva o comportamento atual, o problema e o resultado esperado.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critérios de aceite
+      description: Liste os cenários que precisam funcionar e como verificá-los.
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Escopo, dependências e riscos
+      description: Informe contratos, dados, migrações, permissões, dependências e links relevantes.
