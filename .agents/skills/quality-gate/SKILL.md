@@ -14,7 +14,7 @@ description: "Prepara, atualiza e verifica pull requests GitHub com template, an
 
 ## Blast radius
 
-Use o maior nível sustentado pela evidência.
+Pontue cada dimensão conforme o template e justifique com evidência. Use o semáforo correspondente ao total depois de aplicar o piso de 60 quando o agravante estiver confirmado. Para impacto material ainda sem evidência, registre a dimensão indeterminada e a verificação necessária.
 
 - **Baixo** quando a mudança é localizada, reversível e tem consumidores bem delimitados. Alterações exclusivamente de documentação podem entrar aqui após conferir seu efeito no processo.
 - **Médio** quando há dependências entre componentes ou efeito perceptível em fluxos ou grupos delimitados. Valide os consumidores afetados e explicite mitigação e rollback.
