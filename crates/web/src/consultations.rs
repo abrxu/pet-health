@@ -6,8 +6,8 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use pethealth_common::{
-    Consent, Consultation, ConsultationSummary, Created, NOTICE_VERSION, Recipient, Status,
-    audio_format,
+    Consent, Consultation, ConsultationSummary, Created, MAX_TRANSCRIPT, NOTICE_VERSION, Recipient,
+    Review, Status, audio_format,
 };
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
@@ -16,6 +16,10 @@ use crate::{
     ApiError, ApiResult, AppState,
     auth::{digest, session, token},
 };
+
+pub fn parse_id(id: &str) -> ApiResult<Uuid> {
+    Uuid::parse_str(id).map_err(|_| ApiError::missing())
+}
 
 async fn lock(tx: &mut Transaction<'_, Postgres>, id: Uuid, clinic: Uuid) -> ApiResult<()> {
     sqlx::query_scalar::<_, Uuid>(
@@ -265,4 +269,45 @@ pub async fn transcribe(
     .await?;
     tx.commit().await?;
     Ok(StatusCode::ACCEPTED)
+}
+
+pub async fn review(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Json(input): Json<Review>,
+) -> ApiResult<Json<Consultation>> {
+    let clinic = session(&state, &headers).await?.clinic()?;
+    let pet = input.pet_name.trim();
+    let text = input.reviewed_text.trim();
+    if pet.is_empty() || pet.chars().count() > 80 || pet.chars().any(char::is_control) {
+        return Err(ApiError::bad(
+            "Confirme o nome do pet com até 80 caracteres.",
+        ));
+    }
+    if text.is_empty() || text.len() > MAX_TRANSCRIPT || text.contains('\0') {
+        return Err(ApiError::bad(
+            "Preencha a transcrição revisada com um texto válido.",
+        ));
+    }
+    let mut tx = state.db.begin().await?;
+    lock(&mut tx, id, clinic).await?;
+    let result = sqlx::query(
+        "UPDATE consultations SET pet_name = $3, reviewed_text = $4, revision = revision + 1
+         WHERE id = $1 AND clinic_id = $2 AND revision = $5 AND original_text IS NOT NULL",
+    )
+    .bind(id)
+    .bind(clinic)
+    .bind(pet)
+    .bind(text)
+    .bind(input.revision)
+    .execute(&mut *tx)
+    .await?;
+    if result.rows_affected() == 0 {
+        return Err(ApiError::conflict(
+            "A versão mudou ou ainda não está pronta. Reabra o atendimento.",
+        ));
+    }
+    tx.commit().await?;
+    Ok(Json(load_detail(&state.db, id, clinic).await?))
 }
