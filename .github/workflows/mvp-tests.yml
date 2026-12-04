@@ -1,0 +1,67 @@
+name: MVP Tests
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  demo:
+    name: Rust and demo integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      DATABASE_URL: postgres://pethealth:pethealth@127.0.0.1:5432/pethealth
+      APP_BIND: 127.0.0.1:3000
+      APP_ORIGIN: http://127.0.0.1:3000
+      COOKIE_SECURE: 'false'
+      DEMO_MODE: 'true'
+      TRANSCRIPTION_BACKEND: demo
+      DEMO_FAIL_FIRST: 'true'
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: pethealth
+          POSTGRES_USER: pethealth
+          POSTGRES_PASSWORD: pethealth
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U pethealth -d pethealth"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Ensure FFmpeg is available
+        run: |
+          if ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Run Rust regression tests and FFmpeg coverage
+        run: cargo test --locked --workspace -- --include-ignored
+      - name: Type-check the WebAssembly client
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo check --locked -p pethealth-web --lib --target wasm32-unknown-unknown
+      - name: Verify demo with synthetic fixtures and PostgreSQL
+        run: |
+          cargo build --locked -p pethealth-web -p pethealth-worker
+          target/debug/pethealth-web seed-demo
+          target/debug/pethealth-web > "$RUNNER_TEMP/pethealth-web.log" 2>&1 &
+          web_pid=$!
+          target/debug/pethealth-worker > "$RUNNER_TEMP/pethealth-worker.log" 2>&1 &
+          worker_pid=$!
+          trap 'kill "$web_pid" "$worker_pid" 2>/dev/null || true' EXIT
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS "$APP_ORIGIN/api/config" > /dev/null
+          if ! python3 scripts/check-demo.py; then
+            cat "$RUNNER_TEMP/pethealth-web.log" "$RUNNER_TEMP/pethealth-worker.log"
+            exit 1
+          fi
