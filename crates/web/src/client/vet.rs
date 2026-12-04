@@ -561,12 +561,12 @@ fn Editor(visit: Visit, data: Consultation) -> impl IntoView {
                 });
             }>
                 <label>"Nome do pet"<input name="pet_name" type="text" maxlength="80" required
-                    aria-describedby="pet-name-hint" prop:value=move || name.get() on:input=move |event| name.set(event_target_value(&event))/>
+                    aria-describedby="pet-name-hint" disabled=move || visit.busy.get() prop:value=move || name.get() on:input=move |event| name.set(event_target_value(&event))/>
                     <small id="pet-name-hint">{suggestion.map_or_else(|| "Nome incerto ou ausente. Preencha manualmente.".into(),
                         |name| format!("Sugestão da transcrição: {name}. Confira antes de salvar."))}</small>
                 </label>
                 <label>"Transcrição revisada"<textarea name="transcription" rows="10" required
-                    prop:value=move || text.get() on:input=move |event| text.set(event_target_value(&event))></textarea></label>
+                    disabled=move || visit.busy.get() prop:value=move || text.get() on:input=move |event| text.set(event_target_value(&event))></textarea></label>
                 <div class="actions"><button class="button primary" type="submit" disabled=move || visit.busy.get() || clean()>
                     "Confirmar nome e salvar"
                 </button>
@@ -643,7 +643,10 @@ fn Share(
                                                 let name = pet_name.get_value().to_lowercase();
                                                 pets.set(data.into_iter().filter(|animal| animal.name.to_lowercase() == name).collect());
                                             }
-                                            Err(error) => message.set(error),
+                                            Err(error) => {
+                                                tutor.set(String::new());
+                                                message.set(error);
+                                            }
                                         }
                                     }
                                 });
