@@ -6,8 +6,14 @@ static MENTION: LazyLock<Regex> = LazyLock::new(|| {
         .expect("valid mention pattern")
 });
 
+static PET_SUBJECT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s*(?:ele|ela|o (?:pet|cão|cachorro|gato|animal)|a (?:gata|cachorra|paciente))\s+$")
+        .expect("valid pet subject pattern")
+});
+
 pub fn suggest(text: &str) -> Option<String> {
     let mut name: Option<String> = None;
+    let mut identified = false;
     for sentence in text.split(['.', '!', '?', '\n', ';']) {
         let lower = sentence.to_lowercase();
         let mut mentions = MENTION.captures_iter(sentence).peekable();
@@ -22,6 +28,8 @@ pub fn suggest(text: &str) -> Option<String> {
             "não sei",
             "não lembro",
             "não é",
+            "não se chama",
+            "não chama-se",
             "parece ",
         ]
         .iter()
@@ -30,7 +38,12 @@ pub fn suggest(text: &str) -> Option<String> {
             return None;
         }
         for capture in mentions {
-            let candidate = capture.get(1)?.as_str().to_owned();
+            let mention = capture.get(0)?;
+            let candidate = capture.get(1)?;
+            let phrase = sentence[mention.start()..candidate.start()].to_lowercase();
+            identified |= phrase.contains(" nome ")
+                || PET_SUBJECT.is_match(&sentence[..mention.start()]);
+            let candidate = candidate.as_str().to_owned();
             if [
                 "sim",
                 "não",
@@ -52,7 +65,7 @@ pub fn suggest(text: &str) -> Option<String> {
             name = Some(candidate);
         }
     }
-    name
+    name.filter(|_| identified)
 }
 
 #[cfg(test)]
@@ -73,5 +86,16 @@ mod tests {
         assert_eq!(suggest("O nome dela é Luna. A outra se chama Nina."), None);
         assert_eq!(suggest("Acho que se chama Luna."), None);
         assert_eq!(suggest("Vamos revisar o atendimento do pet."), None);
+    }
+
+    #[test]
+    fn ignores_tutor_names_and_negated_pet_names() {
+        assert_eq!(suggest("O tutor se chama João."), None);
+        assert_eq!(suggest("O tutor dela se chama João."), None);
+        assert_eq!(suggest("O pet não se chama Luna."), None);
+        assert_eq!(
+            suggest("A cachorra se chama Luna.").as_deref(),
+            Some("Luna")
+        );
     }
 }

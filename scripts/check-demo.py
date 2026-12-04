@@ -117,8 +117,10 @@ def main():
     assert recipient["id"] not in {person["id"] for person in vet2.call("GET", "/api/recipients")}
     shared_request = {"tutor_id": recipient["id"], "pet_id": None, "pet_name": "Luna", "revision": 0}
     vet.call("POST", f"{path}/shares", 409, shared_request)
+    history_before_review = {row["id"] for row in tutor.call("GET", "/api/tutor/consultations")}
     vet.call("PATCH", path, body={"pet_name": "Luna", "reviewed_text": "Revisão autorizada da Luna.", "revision": 0})
-    assert not any(row["id"] == created["id"] for row in tutor.call("GET", "/api/tutor/consultations"))
+    history_after_review = {row["id"] for row in tutor.call("GET", "/api/tutor/consultations")}
+    assert history_after_review == history_before_review
     vet.call("POST", f"{path}/shares", 409, shared_request)
     shared_request["revision"] = 1
     vet2.call("POST", f"{path}/shares", 404, shared_request)

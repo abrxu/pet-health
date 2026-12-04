@@ -1,7 +1,7 @@
 use axum::{
     Json,
     body::Bytes,
-    extract::{Path, State},
+    extract::{FromRequest, Path, Request, State},
     http::{HeaderMap, StatusCode, header},
 };
 use chrono::{DateTime, Utc};
@@ -10,6 +10,7 @@ use pethealth_common::{
     Review, Status, audio_format,
 };
 use sqlx::{PgPool, Postgres, Transaction};
+use tokio::sync::Semaphore;
 use uuid::Uuid;
 
 use crate::{
@@ -202,13 +203,32 @@ pub async fn renew_upload(
     }))
 }
 
+static UPLOAD_SLOTS: Semaphore = Semaphore::const_new(2);
+
 pub async fn upload(
     State(state): State<AppState>,
-    headers: HeaderMap,
     Path((id, token)): Path<(Uuid, String)>,
-    body: Bytes,
+    request: Request,
 ) -> ApiResult<StatusCode> {
-    let clinic = session(&state, &headers).await?.clinic()?;
+    let headers = request.headers();
+    let clinic = session(&state, headers).await?.clinic()?;
+    let token_hash = digest(&token);
+    let upload_authorized: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM consultations
+             WHERE id = $1 AND clinic_id = $2 AND consent AND upload_hash = $3
+             AND upload_expires_at > now()
+         )",
+    )
+    .bind(id)
+    .bind(clinic)
+    .bind(&token_hash)
+    .fetch_one(&state.db)
+    .await?;
+    if !upload_authorized {
+        return Err(ApiError::missing());
+    }
+
     let (mime, _) = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
@@ -217,6 +237,15 @@ pub async fn upload(
             StatusCode::UNSUPPORTED_MEDIA_TYPE,
             "Formato de áudio incompatível.",
         ))?;
+    let _permit = UPLOAD_SLOTS.try_acquire().map_err(|_| {
+        ApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Há muitos envios em andamento. Tente novamente.",
+        )
+    })?;
+    let body = Bytes::from_request(request, &state).await.map_err(|error| {
+        ApiError(error.status(), "Não foi possível ler o áudio enviado.")
+    })?;
     if body.is_empty() {
         return Err(ApiError::bad("O arquivo de áudio está vazio."));
     }
@@ -226,7 +255,7 @@ pub async fn upload(
     let result = sqlx::query(
         "UPDATE consultations SET upload_hash = NULL, upload_expires_at = NULL
          WHERE id = $1 AND clinic_id = $2 AND consent AND upload_hash = $3 AND upload_expires_at > now()"
-    ).bind(id).bind(clinic).bind(digest(&token)).execute(&mut *tx).await?;
+    ).bind(id).bind(clinic).bind(token_hash).execute(&mut *tx).await?;
     if result.rows_affected() == 0 {
         return Err(ApiError::missing());
     }
@@ -310,4 +339,43 @@ pub async fn review(
     }
     tx.commit().await?;
     Ok(Json(load_detail(&state.db, id, clinic).await?))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::Body, extract::DefaultBodyLimit};
+    use sqlx::postgres::PgPoolOptions;
+
+    use super::*;
+
+    fn oversized_upload() -> Request {
+        let mut request = Request::new(Body::from("audio"));
+        DefaultBodyLimit::max(1).apply(&mut request);
+        request
+    }
+
+    #[tokio::test]
+    async fn unauthenticated_upload_is_rejected_before_body_limit() {
+        let state = AppState {
+            db: PgPoolOptions::new()
+                .connect_lazy("postgres://localhost/pethealth")
+                .unwrap(),
+            origin: "http://localhost:3000".into(),
+            secure_cookie: false,
+            demo: false,
+        };
+        let body_error = Bytes::from_request(oversized_upload(), &state)
+            .await
+            .unwrap_err();
+        assert_eq!(body_error.status(), StatusCode::PAYLOAD_TOO_LARGE);
+
+        let upload_error = upload(
+            State(state),
+            Path((Uuid::nil(), String::new())),
+            oversized_upload(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(upload_error.0, StatusCode::UNAUTHORIZED);
+    }
 }
