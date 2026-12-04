@@ -19,7 +19,7 @@ pub fn History() -> impl IntoView {
     view! {
         <div class="page-heading">
             <div><h1>"Histórico dos meus pets"</h1>
-                <p>"Leia os atendimentos compartilhados pela clínica."</p></div>
+                <p>"Consulte as transcrições que a clínica compartilhou com você."</p></div>
         </div>
         <Alert message/>
         {move || match history.get() {
@@ -42,16 +42,20 @@ pub fn History() -> impl IntoView {
                     {grouped.into_iter().map(|group| {
                         let name = group[0].pet_name.clone();
                         let clinic = group[0].clinic.clone();
+                        let initial = name.chars().next().unwrap_or_default().to_uppercase().to_string();
                         view! {
                             <section class="card pet-history">
-                                <div class="section-heading"><div>
-                                    <h2>{name}</h2><p>{clinic}</p>
-                                </div></div>
+                                <header class="pet-heading">
+                                    <span class="pet-initial" aria-hidden="true">{initial}</span>
+                                    <div><h2>{name}</h2><p>{clinic}</p></div>
+                                </header>
                                 <ul class="records">
                                     {group.into_iter().map(|item| view! {
                                         <li><a href=format!("/tutor/atendimentos/{}", item.id)>
-                                            <span><strong>"Atendimento compartilhado"</strong><small>{short_date(&item.shared_at)}</small></span>
-                                            <span class="record-link">"Abrir"</span>
+                                            <span class="history-date"><small>"Compartilhado em"</small>
+                                                <time datetime=item.shared_at.clone()>{short_date(&item.shared_at)}</time>
+                                            </span>
+                                            <span class="record-link">"Ler transcrição"</span>
                                         </a></li>
                                     }).collect_view()}
                                 </ul>
@@ -77,17 +81,18 @@ pub fn Detail(id: String) -> impl IntoView {
         };
     });
     view! {
-        <a class="breadcrumb" href="/tutor/">"Histórico dos meus pets"</a>
+        <a class="breadcrumb tutor-back" href="/tutor/">"Voltar ao histórico"</a>
         <Alert message/>
         {move || match consultation.get() {
             Some(data) => view! {
-                <div class="page-heading">
-                    <div><h1>{data.summary.pet_name}</h1>
-                    <p>{format!("{} · Compartilhado em {}", data.summary.clinic, short_date(&data.summary.shared_at))}</p></div>
-                    <span class="chip success">"Compartilhado"</span>
+                <div class="page-heading tutor-heading">
+                    <div><h1>{data.summary.pet_name}</h1><p>{data.summary.clinic}</p></div>
                 </div>
                 <article class="card tutor-transcript">
-                    <h2>"Transcrição da consulta"</h2>
+                    <header class="transcript-heading">
+                        <h2>"Transcrição da consulta"</h2>
+                        <p>"Compartilhada em "<time datetime=data.summary.shared_at.clone()>{short_date(&data.summary.shared_at)}</time></p>
+                    </header>
                     <p class="transcript">{data.reviewed_text}</p>
                 </article>
             }.into_any(),

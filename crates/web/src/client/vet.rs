@@ -24,7 +24,9 @@ pub fn Dashboard(profile: Account) -> impl IntoView {
         .as_ref()
         .map(|clinic| clinic.id.clone())
         .unwrap_or_default();
+    let clinic_name = profile.clinic.map(|clinic| clinic.name);
     let clinics = profile.clinics;
+    let review_only = RwSignal::new(false);
     let has_clinic = !active.is_empty();
     if has_clinic {
         spawn_local(async move {
@@ -37,7 +39,7 @@ pub fn Dashboard(profile: Account) -> impl IntoView {
 
     view! {
         <div class="page-heading">
-            <div><h1>"Atendimentos"</h1><p>"Acompanhe as consultas da sua clínica."</p></div>
+            <div><h1>"Atendimentos"</h1>{clinic_name.map(|name| view! { <p>{name}</p> })}</div>
             {has_clinic.then(|| view! { <a class="button primary" href="/vet/novo">"Nova consulta"</a> })}
         </div>
         {(!clinics.is_empty() && clinics.len() > 1).then(|| view! {
@@ -62,22 +64,48 @@ pub fn Dashboard(profile: Account) -> impl IntoView {
         {if !has_clinic {
             view! { <p class="card empty">"Esta conta ainda precisa de um vínculo com uma clínica."</p> }.into_any()
         } else {
-            view! { <section class="card">
-                <h2>"Consultas recentes"</h2>
+            view! { <section class="card consultation-list">
+                <div class="section-heading">
+                    <h2>"Consultas recentes"</h2>
+                    <Show when=move || items.with(|rows| rows.as_ref().is_some_and(|rows| !rows.is_empty()))>
+                        <label class="review-filter">
+                            <input type="checkbox" prop:checked=move || review_only.get()
+                                on:change=move |event| review_only.set(event_target_checked(&event))/>
+                            "Só aguardando revisão"
+                        </label>
+                    </Show>
+                </div>
                 {move || match items.get() {
                     Some(rows) if rows.is_empty() => view! {
                         <div class="empty"><h3>"Nenhuma consulta registrada"</h3>
                         <p>"Abra uma nova consulta para apresentar o aviso ao tutor."</p></div>
                     }.into_any(),
-                    Some(rows) => view! { <ul class="records" aria-label="Consultas recentes">
-                        {rows.into_iter().map(|row| view! {
-                            <li><a href=format!("/vet/{}", row.id)>
-                                <span><strong>{row.pet_name.unwrap_or_else(|| "Consulta sem nome".into())}</strong>
-                                <small>{short_date(&row.consent_at)}</small></span>
-                                <StatusChip status=row.status/>
-                            </a></li>
-                        }).collect_view()}
-                    </ul> }.into_any(),
+                    Some(rows) => {
+                        let filter_active = review_only.get();
+                        let rows: Vec<_> = rows.into_iter()
+                            .filter(|row| !filter_active || row.status == Status::Ready)
+                            .collect();
+                        if rows.is_empty() {
+                            return view! { <div class="empty" role="status">
+                                <h3>"Nenhuma consulta aguardando revisão"</h3>
+                                <button type="button" class="button secondary" on:click=move |_| review_only.set(false)>
+                                    "Ver todas as consultas"
+                                </button>
+                            </div> }.into_any();
+                        }
+                        view! {
+                            <div class="record-columns" aria-hidden="true"><span>"Paciente"</span><span>"Data"</span><span>"Situação"</span></div>
+                            <ul class="records" aria-label="Consultas recentes">
+                                {rows.into_iter().map(|row| view! {
+                                    <li><a href=format!("/vet/{}", row.id)>
+                                        <strong class="record-pet">{row.pet_name.unwrap_or_else(|| "Pet a identificar".into())}</strong>
+                                        <time datetime=row.consent_at.clone()>{short_date(&row.consent_at)}</time>
+                                        <StatusChip status=row.status/>
+                                    </a></li>
+                                }).collect_view()}
+                            </ul>
+                        }.into_any()
+                    },
                     None if message.get().is_empty() => view! { <p role="status">"Carregando consultas…"</p> }.into_any(),
                     None => ().into_any(),
                 }}
@@ -146,6 +174,12 @@ pub fn ConsultationPage(id: String, demo: RwSignal<bool>) -> impl IntoView {
         });
     }
     let message = visit.message;
+    let show_steps = move || {
+        visit.data.with(|data| match data {
+            Some(data) => data.status != Status::Refused,
+            None => is_new,
+        })
+    };
 
     view! {
         <div class="page-heading">
@@ -157,7 +191,7 @@ pub fn ConsultationPage(id: String, demo: RwSignal<bool>) -> impl IntoView {
         </div>
         <Alert message/>
         <div class="visit-grid">
-            <div>
+            <div class="visit-content">
                 {move || {
                     let Some(data) = visit.data.get() else {
                         return if waiting.get() && message.get().is_empty() {
@@ -182,26 +216,28 @@ pub fn ConsultationPage(id: String, demo: RwSignal<bool>) -> impl IntoView {
                     }
                 }}
             </div>
-            <aside class="card visit-guide">
-                <h2>"Etapas da consulta"</h2>
-                <ol class="steps">
-                    {move || {
-                        let step = match visit.data.get().map(|data| data.status) {
-                            None | Some(Status::Refused) => 0,
-                            Some(Status::AwaitingAudio | Status::Uploaded | Status::Queued | Status::Processing | Status::Failed) => 1,
-                            Some(Status::Ready) => 2,
-                            Some(Status::Reviewed | Status::Shared) => 3,
-                        };
-                        ["Autorização", "Gravação e transcrição", "Revisão", "Compartilhamento"]
-                            .into_iter().enumerate().map(|(index, title)| view! {
-                                <li class=if index == step { "current" } else if index < step { "complete" } else { "" }
-                                    aria-current=if index == step { Some("step") } else { None }>
-                                    <span class="step-dot" aria-hidden="true"></span>{title}
-                                </li>
-                            }).collect_view()
-                    }}
-                </ol>
-            </aside>
+            <Show when=show_steps>
+                <aside class="card visit-guide">
+                    <h2>"Etapas da consulta"</h2>
+                    <ol class="steps">
+                        {move || {
+                            let step = match visit.data.get().map(|data| data.status) {
+                                None | Some(Status::Refused) => 0,
+                                Some(Status::AwaitingAudio | Status::Uploaded | Status::Queued | Status::Processing | Status::Failed) => 1,
+                                Some(Status::Ready) => 2,
+                                Some(Status::Reviewed | Status::Shared) => 3,
+                            };
+                            ["Autorização", "Gravação e transcrição", "Revisão", "Compartilhamento"]
+                                .into_iter().enumerate().map(|(index, title)| view! {
+                                    <li class=if index == step { "current" } else if index < step { "complete" } else { "" }
+                                        aria-current=if index == step { Some("step") } else { None }>
+                                        <span class="step-dot" aria-hidden="true"></span>{title}
+                                    </li>
+                                }).collect_view()
+                        }}
+                    </ol>
+                </aside>
+            </Show>
         </div>
     }
 }
@@ -256,7 +292,6 @@ fn ConsentCard(visit: Visit) -> impl IntoView {
     };
     view! {
         <section class="card consent">
-            <span class="card-icon" aria-hidden="true"><span class="document-icon"></span></span>
             <h2>"Autorização para gravação"</h2>
             <p class="muted">"Leia o aviso ao tutor antes de abrir o microfone."</p>
             <blockquote>{NOTICE}</blockquote>
@@ -394,7 +429,7 @@ fn Recorder(visit: Visit, id: String, demo: RwSignal<bool>) -> impl IntoView {
     view! {
         <section class="card">
             <div class="section-heading">
-                <div><h2>"Gravação da consulta"</h2><p>"Autorização registrada."</p></div>
+                <h2>"Gravação da consulta"</h2>
                 <span class="chip success">"Autorizada"</span>
             </div>
             <div class="recording-panel" class:live=move || mic.get() == Mic::Recording>
@@ -570,7 +605,9 @@ fn Editor(visit: Visit, data: Consultation) -> impl IntoView {
                 <div class="actions"><button class="button primary" type="submit" disabled=move || visit.busy.get() || clean()>
                     "Confirmar nome e salvar"
                 </button>
-                {data.pet_name.as_ref().map(|_| view! { <span class="chip success">"Versão salva"</span> })}
+                {data.pet_name.as_ref().map(|_| view! {
+                    <span class="save-state" role="status">{move || if clean() { "Versão salva" } else { "Alterações por salvar" }}</span>
+                })}
                 </div>
             </form>
             <details><summary>"Ver transcrição original"</summary><p class="transcript">{original}</p></details>
