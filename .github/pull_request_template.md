@@ -1,21 +1,54 @@
-## Objetivo
+## 🎯 Objetivo da mudança
 
-Descreva o problema, a mudança de comportamento e o critério de aceite. Vincule a issue ou especificação, quando houver.
+O que muda para o usuário, para quem integra com o sistema ou para quem opera o serviço? Qual comportamento precisa ser demonstrado para aceitar o PR?
 
-## Blast radius
+## 💡 Por que esta mudança?
 
-- **Nível e motivo** — Baixo, médio, alto ou indeterminado. Use `Nível — justificativa`.
-- **Superfícies e consumidores** — Componentes, contratos, dados, ambientes e grupos afetados, inclusive dependências indiretas relevantes.
-- **Modo de falha e detecção** — O que pode falhar, até onde se propaga e qual sinal torna a falha visível.
-- **Rollout, mitigação e recuperação** — Como limitar e interromper a exposição, reverter ou recuperar. Justifique quando não se aplicar.
+Que problema, requisito ou oportunidade motivou o PR? Qual evidência sustenta a decisão? Vincule a issue, o incidente, a especificação ou os dados relevantes.
 
-## Verificações
+## 🚦 Blast radius
 
-- **Revisão validada** — SHA do commit ou referência explícita a um diff local ainda sem commit.
-- **Checks e testes** — Informe comando ou link, cenário, resultado e, quando aplicável, o motivo de pendência ou não execução.
-- **Validação de risco** — Registre evidência para os cenários críticos e as lacunas conhecidas.
+- **Semáforo** — 🟢 Baixo · 🟡 Médio · 🔴 Alto · ⚪ Indeterminado
+- **Score** — __/100
+- **Agravante confirmado** — Informe Sim ou Não para risco comprovado de perda de dados ou quebra de autorização.
 
-## Revisão
+Use 0 para sem impacto, 10 para impacto delimitado e 20 para impacto amplo ou difícil de conter.
 
-- **Bloqueios abertos** — Liste com links para comentários ou informe que nenhum foi identificado no escopo verificado.
-- **Sugestões e acompanhamento** — Vincule comentários ou follow-ups relevantes, quando houver.
+| Dimensão | Pontos | Quem ou o que pode ser afetado |
+| --- | --- | --- |
+| Alcance em usuários, serviços ou ambientes | | |
+| Compatibilidade de APIs, eventos ou integrações | | |
+| Dados, migrações ou estado persistente | | |
+| Permissões e controles de acesso | | |
+| Detecção, contenção e recuperação | | |
+
+Faixas de score — 🟢 0–29 · 🟡 30–59 · 🔴 60–100. Se houver agravante confirmado, o score final é o maior entre a soma e 60. Se faltar evidência material e não houver agravante confirmado, use ⚪ Indeterminado, escreva — no score e nos pontos indeterminados e indique a evidência faltante.
+
+## 🛡️ Riscos e mitigação
+
+| O que pode dar errado | Como detectar | Como prevenir ou limitar | Como reverter ou recuperar |
+| --- | --- | --- | --- |
+| | | | |
+
+Se houver rollout gradual, indique quem recebe a mudança primeiro e em que condições avançar, pausar ou reverter.
+
+## 📊 Métricas e sinais de sucesso
+
+Como vamos saber se a mudança funcionou? Que sinal indicaria uma regressão?
+
+| Métrica ou sinal | Valor atual | Meta ou limite de alerta | Onde e quando medir |
+| --- | --- | --- | --- |
+| | | | |
+
+Se não houver métrica aplicável, indique qual evidência vai demonstrar o resultado.
+
+## 🧪 Verificações
+
+- **Revisão validada** — SHA do commit.
+- **Checks e testes** — Cenário, comando ou link e resultado.
+- **Pendências** — O que ainda precisa ser validado e por quê.
+
+## 💬 Revisão
+
+- **Bloqueios abertos** — Vincule os comentários `[BLOQUEANTE]`, quando houver.
+- **Sugestões** — Vincule os comentários `[NÃO BLOQUEANTE]` ou os itens de acompanhamento.
